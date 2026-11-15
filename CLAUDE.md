@@ -2,33 +2,42 @@
 
 Brave extension that works like a tiny password manager on every https site: when you log in
 by hand it offers to save what you typed; next time it fills and submits by itself. Logins are
-stored in one age-encrypted file in iCloud Drive; its key is only in this Mac's login Keychain
-(Roy keeps a copy of the key in the Apple Passwords app).
+stored in one age-encrypted file in Google Drive, shared by the Mac and the Ubuntu box; its key is
+only in the Mac's login Keychain and Ubuntu's GNOME login keyring (Roy keeps a copy in the Apple
+Passwords app).
 
 ```
 extension/content.js  runs on every https page with a password field: autofill, capture, save bar
 extension/bg.js       relays to the native host; host name always from the sender URL
-host.py               native messaging host: get/set records in the encrypted iCloud file;
-                      op 'moodle' runs MoodleScraper/materials/moodle_autologin.py --print (RUNI, no Duo)
+host.py               native messaging host (macOS + Linux): get/set records in the encrypted Drive file;
+                      op 'moodle' (Mac only) runs MoodleScraper/materials/moodle_autologin.py --print (RUNI, no Duo)
 extension/runi.html   "Logging in…" page shown while that runs
-~/Library/Mobile Documents/com~apple~CloudDocs/AutoLogin/logins.json.age
-                      {host: record}, age-encrypted (iCloud Drive/AutoLogin)
-install.sh            writes the host registration (run once per Mac, and after moving the folder)
+~/Library/CloudStorage/GoogleDrive-roykisluk@mail.tau.ac.il/My Drive/AutoLogin/logins.json.age
+                      {host: record}, age-encrypted. Same path on Ubuntu (rclone-gdrive mount).
+install.sh            writes the host registration (run once per machine, and after moving the folder)
 ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.roykisluk.autologin.json
                       registers host.py for extension ID nifjbhcjkndmghlhinopidbnbjoehbjm.
-                      Brave reads it from CHROME's folder, not BraveSoftware/… (see lesson log)
+                      Brave reads it from CHROME's folder, not BraveSoftware/… (see lesson log).
+                      Ubuntu: ~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/, extension
+                      ID gbadnpnjfejcofemnenimdgbclcbdofj (from /home/roy/AutoLogin/extension).
+                      Ubuntu log: ~/.local/state/log/autologin.log
 ```
 
 ## Rules
 - No secret ever goes in this folder or through chat.
 - Storage: `logins.json.age` = `{host: {"fields": {css selector: value}, "submit": css selector|null}}`.
-  The age X25519 key is the Keychain generic password service `autologin`, account `age-key`;
+  The age X25519 key is the Keychain generic password service `autologin`, account `age-key`
+  (Ubuntu: GNOME login keyring, `secret-tool` attributes `service autologin account age-key`);
   host.py hands it to age via a pipe (`-i /dev/fd/N`), never argv or disk. `host == 'age-key'`
   is refused so a page can't fetch the key through the migration path.
 - Key backup / new Mac: copy out with
   `security find-generic-password -s autologin -a age-key -w | pbcopy` (real Terminal, then
   `pbcopy </dev/null`); restore with
   `security add-generic-password -s autologin -a age-key -T /usr/bin/security -w` (prompts; paste).
+  Mac → Ubuntu: pipe it, never paste it: `security find-generic-password -s autologin -a age-key -w
+  | ssh -T ubuntu secret-tool store --label=AutoLogin service autologin account age-key`, run from a
+  script file or by Claude. **Never hand Roy a long one-liner that pipes the key**: a wrapped paste
+  sends the key to a shell as a command, which echoes it (2026-11-15).
   Without the key the iCloud file is unreadable — never regenerate it while the file exists.
 - `AUTOLOGIN_STORE` env var overrides the file path, for tests only.
 - Extension is loaded unpacked (brave://extensions → Developer mode → Load unpacked →
@@ -51,8 +60,12 @@ install.sh            writes the host registration (run once per Mac, and after 
 - Two-step logins (username page, then password page): only the password page is saved/filled.
 - Fields with no id and no name can't be saved.
 - Whole-file rewrite with no lock: two saves in the same instant could lose one.
-- If iCloud evicts the file ("Optimize Mac Storage"), host.py runs `brctl download` and waits
-  ≤20 s. Untested: whether macOS asks Brave for iCloud Drive access the first time.
+- Drive must be mounted: if the AutoLogin folder is missing, host.py errors instead of starting an
+  empty file (which a save would then put over the real one).
+- Two machines, still no lock: saves on both within Drive's sync delay → the later write wins.
+- Ubuntu's keyring is locked after a reboot until `ugui` unlocks it; until then every call errors.
+- RUNI Moodle autologin is Mac-only (token in the Mac Keychain, cookies from Mac Brave); on Ubuntu
+  the normal RUNI login runs.
 - iCloud Passwords can't be read or written by a script (`security` only sees the login
   keychain; the iCloud keychain needs an Apple-entitled signed app).
 
@@ -141,3 +154,17 @@ install.sh            writes the host registration (run once per Mac, and after 
   The page's buttons aren't reachable by AppleScript/AX or Claude in Chrome: Roy has to click it.
   **Open:** right after a Brave restart, one SSO redirect went by with no `moodle` call and the RUNI
   password was autofilled (Duo push), likely the service worker still asleep. Not reproduced.
+- 2026-11-15 — Ported to Ubuntu; storage moved iCloud → Google Drive (Ubuntu has no iCloud; Drive
+  is mounted at the same path on both). host.py: `LINUX` switch for age path, `secret-tool` key
+  lookup, log path; `moodle` refused on Linux; iCloud eviction code removed; load() fails when the
+  folder is missing (Drive down) instead of returning {}. install.sh: Linux branch. **Dropped the
+  planned manifest `key` (shared ID):** the per-path ID works on each machine, and pinning would have
+  changed the Mac's ID (losing its Never list and host-permission grant). Tests on both: scratch
+  round trip (quotes, `;`, `$()`), ciphertext only, missing folder → error, real file `get` found,
+  same sha256 on both after sync; Ubuntu `moodle` → clean error.
+  **Key leak + rotation:** the Ubuntu key copy was a long `security … | ssh ubuntu '…'` one-liner given
+  to Roy; his terminal wrapped it, ssh got the key on stdin as a shell command, and zsh echoed it into
+  the chat. Rotated at once (scratch script): new key from age-keygen, file re-encrypted, Keychain item
+  swapped via `security -i … -X <hex>`, sent to Ubuntu over ssh stdin, verified by sha256 on both
+  sides; old iCloud copy deleted. **Old-key ciphertext may survive** in Drive's version history and
+  iCloud's Recently Deleted (30 days). Fix: pipe keys from a script or let Claude run it.

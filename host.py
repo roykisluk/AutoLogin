@@ -1,27 +1,32 @@
 #!/usr/bin/python3
-"""Native messaging host: keeps all login records in one age-encrypted file in iCloud Drive.
+"""Native messaging host: keeps all login records in one age-encrypted file in Google Drive.
+Runs on macOS and Linux (same Drive path on both: Drive for desktop / rclone mount).
 
 Messages: {"op": "get", "host": h} -> {"record": {...}} or {}
           {"op": "set", "host": h, "record": {...}} -> {"ok": true}
           {"op": "moodle", "url": u} -> {"url": autologin URL} : RUNI Moodle login from the app token, no Duo
 A record is {"fields": {css selector: value}, "submit": css selector or null}.
-The file holds {host: record}. Its age key lives only in the login Keychain
-(service "autologin", account "age-key") and reaches age through a pipe, never argv or disk.
+The file holds {host: record}. Its age key lives only in the login Keychain (Mac) or the
+GNOME login keyring (Linux), service "autologin", account "age-key", and reaches age through a
+pipe, never argv or disk. 'moodle' is Mac-only.
 """
 import json, os, struct, subprocess, sys, time
 from pathlib import Path
 
 SERVICE = 'autologin'
+LINUX = sys.platform == 'linux'
 STORE = Path(os.environ.get('AUTOLOGIN_STORE',  # override is for tests only
-             Path.home() / 'Library/Mobile Documents/com~apple~CloudDocs/AutoLogin/logins.json.age'))
-AGE = '/opt/homebrew/bin/age'  # Brave starts us with a bare PATH
-LOG = Path.home() / 'Library/Logs/autologin.log'
+             Path.home() / 'Library/CloudStorage/GoogleDrive-roykisluk@mail.tau.ac.il/My Drive/AutoLogin/logins.json.age'))
+AGE = '/usr/bin/age' if LINUX else '/opt/homebrew/bin/age'  # Brave starts us with a bare PATH
+LOG = Path.home() / ('.local/state/log/autologin.log' if LINUX else 'Library/Logs/autologin.log')
 MOODLE = Path.home() / 'Downloads/Roybox/Tools/MoodleScraper/materials'
 RUNI = 'https://moodle.runi.ac.il/'
 
 
 def moodle(url):
     """One-time autologin URL for RUNI Moodle (moodle_autologin.py: app token -> autologin key)."""
+    if LINUX:
+        return {'error': 'moodle op is Mac-only'}
     if not url.startswith(RUNI) or len(url.split('/')) < 5:
         return {'error': 'not a RUNI Moodle url'}
     site = 'moodle.runi.ac.il/' + url.split('/')[3]  # e.g. moodle.runi.ac.il/2027
@@ -33,15 +38,16 @@ def moodle(url):
 
 
 def keychain(account):
-    r = subprocess.run(['/usr/bin/security', 'find-generic-password', '-s', SERVICE, '-a', account, '-w'],
-                       capture_output=True, text=True)
+    cmd = (['/usr/bin/secret-tool', 'lookup', 'service', SERVICE, 'account', account] if LINUX else
+           ['/usr/bin/security', 'find-generic-password', '-s', SERVICE, '-a', account, '-w'])
+    r = subprocess.run(cmd, capture_output=True, text=True)
     return r.stdout.rstrip('\n') if r.returncode == 0 else None
 
 
 def age(args, data):
     key = keychain('age-key')
     if not key:
-        raise RuntimeError('no age key in Keychain (autologin / age-key)')
+        raise RuntimeError('no age key in keychain/keyring (autologin / age-key)')
     rfd, wfd = os.pipe()
     os.write(wfd, (key + '\n').encode())
     os.close(wfd)
@@ -55,23 +61,14 @@ def age(args, data):
 
 
 def load():
-    if not STORE.exists():
-        # iCloud "Optimize Mac Storage" may have evicted it, leaving a .<name>.icloud placeholder.
-        if not STORE.with_name(f'.{STORE.name}.icloud').exists():
-            return {}
-        subprocess.run(['/usr/bin/brctl', 'download', str(STORE)], capture_output=True)
-        for _ in range(40):
-            if STORE.exists():
-                break
-            time.sleep(0.5)
-        else:
-            raise RuntimeError('iCloud did not download ' + STORE.name)
-    return json.loads(age(['-d', str(STORE)], b''))
+    # Missing folder = Drive not mounted: fail, so a save can't replace the real file with one site.
+    if not STORE.parent.is_dir():
+        raise RuntimeError('store folder missing (Drive not mounted?): ' + str(STORE.parent))
+    return json.loads(age(['-d', str(STORE)], b'')) if STORE.exists() else {}
 
 
 def save(logins):
     # ponytail: whole-file rewrite, no lock; two saves in the same instant could lose one.
-    STORE.parent.mkdir(parents=True, exist_ok=True)
     tmp = STORE.with_name('.' + STORE.name + '.tmp')
     tmp.write_bytes(age(['-e'], json.dumps(logins).encode()))
     os.replace(tmp, STORE)
@@ -81,7 +78,7 @@ def get(host):
     logins = load()
     if host not in logins:
         old = keychain(host)  # one-time migration from the per-site Keychain items of the first version
-        if old:
+        if old and not LINUX:
             logins[host] = json.loads(old)
             save(logins)
             subprocess.run(['/usr/bin/security', 'delete-generic-password', '-s', SERVICE, '-a', host],
@@ -110,6 +107,7 @@ def main():
             out = {'error': 'bad op'}
     except Exception as e:  # anything uncaught would leave Brave with no reply and no clue
         out = {'error': f'{type(e).__name__}: {e}'}
+    LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG, 'a') as f:  # op + host + outcome only, never record contents
         f.write(f"{time.strftime('%F %T')} {msg.get('op')} {host}: {out.get('error') or ('found' if out else 'none')}\n")
     data = json.dumps(out).encode()
