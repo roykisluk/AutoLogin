@@ -174,3 +174,9 @@ install.sh            writes the host registration (run once per machine, and af
   **the next normal launch dropped it** (no MAC in Secure Preferences; CDP-loaded = session only).
   Dead end: Load unpacked must be clicked by Roy (Developer mode was set on via Preferences while
   Brave was closed, which did stick).
+- 2026-11-15 — Tried loading the extension into Ubuntu's Brave without the GUI (Wayland, so no
+  xdotool): quit Brave, relaunched with `--remote-debugging-pipe --enable-unsafe-extension-debugging`,
+  CDP `Extensions.loadUnpacked` → returned the right ID and Preferences showed it (location 4), but
+  **the next normal launch dropped it** (no MAC in Secure Preferences; CDP-loaded = session only).
+  Dead end: Load unpacked must be clicked by Roy (Developer mode was set on via Preferences while
+  Brave was closed, which did stick).
