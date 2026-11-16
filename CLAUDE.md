@@ -180,3 +180,7 @@ install.sh            writes the host registration (run once per machine, and af
   **the next normal launch dropped it** (no MAC in Secure Preferences; CDP-loaded = session only).
   Dead end: Load unpacked must be clicked by Roy (Developer mode was set on via Preferences while
   Brave was closed, which did stick).
+- 2026-11-16 — **Ubuntu works end to end**: Roy clicked Load unpacked (ID gbadnpnjfejcofemnenimdgbclcbdofj
+  as computed); a test login page opened in Brave there logged `get the-internet.herokuapp.com: none`,
+  so Brave finds the host in BraveSoftware/…/NativeMessagingHosts and host.py reads the Drive file.
+  A real save from Ubuntu is not yet tested (scratch-file save was).
