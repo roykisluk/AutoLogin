@@ -56,6 +56,17 @@ install.sh            writes the host registration (run once per machine, and af
   so a wrong saved password can't loop and lock an account (inside the minute: fill only); skipped while a 2FA (`autocomplete=one-time-code`) field is visible; only when
   every saved field is on the page. Its own click is untrusted, so it never re-captures itself.
 
+- Strong password: focusing an empty new-password field (`autocomplete=new-password`, else the
+  last two of 2+ password fields in the form) shows "Use a strong password?". Use fills new +
+  confirm with `xxxxxx-xxxxxx-xxxxxx` (crypto.getRandomValues, no look-alikes, ~105 bits, respects
+  maxlength ≥ 8) and copies it to the clipboard (for Roy to paste into Apple Passwords by hand).
+  On submit that record is **saved at once** (bg.js, ignores the Never list); if the host errors
+  it falls back to the normal Save bar.
+- Records also carry `user` / `pass` (selectors of the username and password fields). When a
+  record's selectors aren't all on the page (e.g. saved from the sign-up form, now on the login
+  form), it fills username + password by type and **never submits**; logging in from there captures
+  the login form and offers to save it. Never on a sign-up page. Older records lack `pass`: unchanged.
+
 ## Known limits
 - Two-step logins (username page, then password page): only the password page is saved/filled.
 - Fields with no id and no name can't be saved.
@@ -66,6 +77,8 @@ install.sh            writes the host registration (run once per machine, and af
 - Ubuntu's keyring is locked after a reboot until `ugui` unlocks it; until then every call errors.
 - RUNI Moodle autologin is Mac-only (token in the Mac Keychain, cookies from Mac Brave); on Ubuntu
   the normal RUNI login runs.
+- Generated passwords sit in clipboard history (Vorssaint) after the copy — Roy asked for the copy.
+- Manual logins on sites saved before 2026-11-19 offer Save once more (records now carry user/pass).
 - iCloud Passwords can't be read or written by a script (`security` only sees the login
   keychain; the iCloud keychain needs an Apple-entitled signed app).
 
@@ -184,3 +197,20 @@ install.sh            writes the host registration (run once per machine, and af
   as computed); a test login page opened in Brave there logged `get the-internet.herokuapp.com: none`,
   so Brave finds the host in BraveSoftware/…/NativeMessagingHosts and host.py reads the Drive file.
   A real save from Ubuntu is not yet tested (scratch-file save was).
+- 2026-11-19 — Strong-password generator + clipboard copy (Roy wanted generation and saving to
+  Apple Passwords). **Apple Passwords: no direct route** — Apple's native host
+  (`/Library/Google/Chrome/NativeMessagingHosts/com.apple.passwordmanager.json`) only allows Apple's
+  own extension IDs (pejdijmo…, mfbcdcnp…), and a script can't write the iCloud keychain; Roy chose
+  the clipboard copy and pastes by hand. Problem found while designing: the sign-up form's record
+  never matches the login form (autofill needs every saved selector), and Roy doesn't know the
+  generated password → locked out. Fix: records store `user`/`pass`, fill-by-type fallback (no
+  submit), and generated captures save at once so ✕ / Never / the 5-min pending can't lose them.
+  Values set through the native `value` setter so React forms accept them. Tests (headless Chrome via
+  Playwright `channel='chrome'` — the chrome-devtools MCP profile was held by another session; test
+  copy with an open shadow root): React sign-up page accepted the value (submit enabled), confirm
+  filled, clipboard = password, capture flagged generated with user `#su-email` / pass `#su-pw`;
+  a different login form got filled and not submitted, then Enter re-captured its own selectors;
+  sign-up page with a saved record left empty; old-format record still fills + submits. bg.js with a
+  chrome.* stub: generated save goes straight to the host even on a Never site, host error → pending
+  kept, normal capture on a Never site still ignored. **Not tested:** the loaded extension in Brave,
+  and clipboard write from a real content script.

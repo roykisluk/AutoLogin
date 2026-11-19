@@ -15,7 +15,8 @@ async function handle(msg, sender) {
 
   if (msg.op === 'get') return (await runiPending[sender.tab.id]) ? {} : native({ op: 'get', host });
   if (msg.op === 'pending') {
-    if (!never.includes(host)) await chrome.storage.session.set({ [tab]: { host, record: msg.record, ts: Date.now() } });
+    if (msg.generated && (await native({ op: 'set', host, record: msg.record })).ok) return {}; // only copy: save now
+    if (msg.generated || !never.includes(host)) await chrome.storage.session.set({ [tab]: { host, record: msg.record, ts: Date.now() } });
     return {};
   }
   if (!pending) return {};
