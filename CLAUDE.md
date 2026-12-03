@@ -9,6 +9,10 @@ Passwords app).
 ```
 extension/content.js  runs on every https page with a password field: autofill, capture, save bar
 extension/bg.js       relays to the native host; host name always from the sender URL
+extension/popup.*     toolbar popup: password generator; as a tab (popup.html#tab) also CSV import/export,
+                      talking to host.py directly (ops 'all' / 'import', never reachable through bg.js)
+extension/pwgen.js    strongPassword(), shared by content.js and the popup
+extension/csv.js      Chrome/Safari CSV parse + import records + export (test: `node test_csv.js`)
 host.py               native messaging host (macOS + Linux): get/set records in the encrypted Drive file;
                       op 'moodle' (Mac only) runs MoodleScraper/materials/moodle_autologin.py --print (RUNI, no Duo)
 extension/runi.html   "Logging in…" page shown while that runs
@@ -67,6 +71,11 @@ install.sh            writes the host registration (run once per machine, and af
   form), it fills username + password by type and **never submits**; logging in from there captures
   the login form and offers to save it. Never on a sign-up page. Older records lack `pass`: unchanged.
 
+- Import (Chrome `name,url,username,password,note` / Safari `Title,URL,Username,Password,…` CSV):
+  only hosts not saved yet; first row per host wins. Imported records use placeholder selectors
+  `[data-autologin-import=user|pass]` (valid CSS, match nothing) → fill by type, no submit, and the
+  first manual login offers Save with the real selectors. Export writes Chrome's CSV format.
+
 ## Known limits
 - Two-step logins (username page, then password page): only the password page is saved/filled.
 - Fields with no id and no name can't be saved.
@@ -79,6 +88,9 @@ install.sh            writes the host registration (run once per machine, and af
   the normal RUNI login runs.
 - Generated passwords sit in clipboard history (Vorssaint) after the copy — Roy asked for the copy.
 - Manual logins on sites saved before 2026-11-19 offer Save once more (records now carry user/pass).
+- Store keeps one login per host: importing two accounts for one site keeps the first.
+- Export holds only username + password (extra fields like TAU's ID number are dropped); the CSV
+  is plaintext in Downloads until deleted. Records without `user`/`pass` are guessed by selector name.
 - iCloud Passwords can't be read or written by a script (`security` only sees the login
   keychain; the iCloud keychain needs an Apple-entitled signed app).
 
@@ -214,3 +226,13 @@ install.sh            writes the host registration (run once per machine, and af
   chrome.* stub: generated save goes straight to the host even on a Never site, host error → pending
   kept, normal capture on a Never site still ignored. **Not tested:** the loaded extension in Brave,
   and clipboard write from a real content script.
+- 2026-12-03 — Toolbar popup with a password generator, plus CSV import/export for Chrome/Safari.
+  Popup calls `sendNativeMessage` itself, so web pages still can't reach the new `all` op (bg.js
+  forwards only its fixed ops). Import/export sit in a tab, since a file picker can close a popup.
+  Import is one load + one save (not N `set`s: each rewrites the Drive file, no lock). host.py runs
+  on /usr/bin/python3 3.9 on the Mac: no same-quote nested f-strings. Tests: `node test_csv.js`
+  (quotes, commas, multi-line notes, BOM, android:// rows, dup hosts, export→import round trip);
+  host ops on a scratch `AUTOLOGIN_STORE` (import adds new, leaves a saved host untouched, refuses
+  `age-key`/bad hosts; `all` returns both). **Never run `all` on the real store from a shell** (it
+  prints every password). **Not tested:** the popup in Brave, and whether Safari/Passwords accepts
+  Chrome's CSV header.

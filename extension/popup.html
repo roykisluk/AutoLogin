@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>AutoLogin</title>
+<style>
+  body { font: 14px system-ui; margin: 14px; min-width: 300px; color: #111 }
+  input#pw { font: 15px ui-monospace, monospace; width: 100%; box-sizing: border-box; padding: 6px }
+  button { font: inherit; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; background: #e5e7eb }
+  button.main { background: #3b82f6; color: #fff }
+  .row { display: flex; gap: 8px; margin-top: 8px; align-items: center }
+  h3 { margin: 18px 0 4px; font-size: 14px }
+  #status { margin-top: 10px; color: #374151; max-width: 420px }
+  body:not(.tab) .io, body.tab .open { display: none }
+</style>
+<input id="pw" readonly>
+<div class="row"><button id="copy" class="main">Copy</button><button id="new">New</button></div>
+<div class="row open"><a href="#" id="open">Import / export passwords…</a></div>
+<div class="io">
+  <h3>Import a CSV exported by Chrome or Safari</h3>
+  <p>Adds sites that aren't saved yet; saved sites stay as they are. Delete the CSV afterwards.</p>
+  <input type="file" id="file" accept=".csv,text/csv">
+  <h3>Export for Chrome / Safari</h3>
+  <div class="row"><button id="export">Export CSV</button></div>
+</div>
+<div id="status"></div>
+<script src="pwgen.js"></script>
+<script src="csv.js"></script>
+<script src="popup.js"></script>

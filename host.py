@@ -5,6 +5,8 @@ Runs on macOS and Linux (same Drive path on both: Drive for desktop / rclone mou
 Messages: {"op": "get", "host": h} -> {"record": {...}} or {}
           {"op": "set", "host": h, "record": {...}} -> {"ok": true}
           {"op": "moodle", "url": u} -> {"url": autologin URL} : RUNI Moodle login from the app token, no Duo
+          {"op": "all"} -> {"records": {host: record}}        : export (popup only; bg.js never forwards it)
+          {"op": "import", "records": {host: record}} -> {"added", "already", "bad"} : adds only unsaved hosts
 A record is {"fields": {css selector: value}, "submit": css selector or null}.
 The file holds {host: record}. Its age key lives only in the login Keychain (Mac) or the
 GNOME login keyring (Linux), service "autologin", account "age-key", and reaches age through a
@@ -86,14 +88,33 @@ def get(host):
     return logins.get(host)
 
 
+def ok_host(h):
+    return isinstance(h, str) and h.replace('.', '').replace('-', '').replace(':', '').isalnum() and h != 'age-key'
+
+
+def import_(records):
+    logins = load()
+    new = [h for h in records if ok_host(h) and h not in logins]
+    for h in new:
+        logins[h] = records[h]
+    if new:
+        save(logins)
+    already = sum(h in logins for h in records) - len(new)
+    return {'added': len(new), 'already': already, 'bad': len(records) - len(new) - already}
+
+
 def main():
     n = struct.unpack('=I', sys.stdin.buffer.read(4))[0]
     msg = json.loads(sys.stdin.buffer.read(n))
-    host = msg.get('host', 'moodle.runi.ac.il')
+    host = msg.get('host', '-')
     try:
         if msg['op'] == 'moodle':
             out = moodle(msg['url'])
-        elif not host.replace('.', '').replace('-', '').replace(':', '').isalnum() or host == 'age-key':
+        elif msg['op'] == 'all':  # ponytail: one reply is capped at 1 MB by the browser (thousands of logins)
+            out = {'records': load()}
+        elif msg['op'] == 'import':
+            out = import_(msg['records'])
+        elif not ok_host(host):
             out = {'error': 'bad host'}
         elif msg['op'] == 'get':
             rec = get(host)
@@ -109,7 +130,7 @@ def main():
         out = {'error': f'{type(e).__name__}: {e}'}
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG, 'a') as f:  # op + host + outcome only, never record contents
-        f.write(f"{time.strftime('%F %T')} {msg.get('op')} {host}: {out.get('error') or ('found' if out else 'none')}\n")
+        f.write(f"{time.strftime('%F %T')} {msg.get('op')} {host}: {out.get('error') or ('added %d' % out['added'] if 'added' in out else 'found' if out else 'none')}\n")
     data = json.dumps(out).encode()
     sys.stdout.buffer.write(struct.pack('=I', len(data)) + data)
     sys.stdout.buffer.flush()
