@@ -11,6 +11,18 @@ const fresh = () => { $('pw').value = strongPassword(0); };
 fresh();
 chrome.storage.local.get('noSubmit').then(({ noSubmit }) => { $('auto').checked = !noSubmit; });
 $('auto').onchange = () => chrome.storage.local.set({ noSubmit: !$('auto').checked }); // bg.js greys the icon
+// Per-site switch: hosts in noSubmitHosts are filled, never submitted (content.js). activeTab gives
+// the popup the current tab's URL.
+chrome.tabs.query({ active: true, currentWindow: true }).then(async ([t]) => {
+  const host = t?.url?.startsWith('https://') && new URL(t.url).host;
+  if (!host) return;
+  const list = async () => (await chrome.storage.local.get('noSubmitHosts')).noSubmitHosts || [];
+  $('siteName').textContent = host;
+  $('site').checked = !(await list()).includes(host);
+  $('siteRow').style.display = '';
+  $('site').onchange = async () => chrome.storage.local.set(
+    { noSubmitHosts: $('site').checked ? (await list()).filter((h) => h !== host) : [...await list(), host] });
+});
 if (location.hash === '#tab') document.body.classList.add('tab');
 $('new').onclick = fresh;
 $('copy').onclick = () => navigator.clipboard.writeText($('pw').value).then(() => say('Copied.'), (e) => say('Copy failed: ' + e));

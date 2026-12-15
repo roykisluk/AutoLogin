@@ -62,6 +62,9 @@ install.sh            writes the host registration (run once per machine, and af
 - Auto-submit switch: "Auto-submit logins" checkbox at the top of the popup (left click), or in
   Brave also right-click the toolbar icon. Off = `noSubmit` in `chrome.storage.local`: logins are filled,
   never submitted, icon grey (`icons/grey*.png`). Per machine, not synced.
+  Per site: second popup checkbox "Auto-submit on <host>" (shown on https tabs; `activeTab` gives
+  the URL) → `noSubmitHosts` list in `chrome.storage.local`: that host is filled, never submitted.
+  Exact host, so `login.x.com` and `x.com` are separate. Per browser, not synced.
 
 - Strong password: focusing an empty new-password field (`autocomplete=new-password`, else the
   last two of 2+ password fields in the form) shows "Use a strong password?". Use fills new +
@@ -248,3 +251,7 @@ install.sh            writes the host registration (run once per machine, and af
   and its toolbar ignores `action.setIcon` and `setBadgeText` (screenshots before/after: still blue);
   `setTitle` did apply. Fix: checkbox in the popup; bg.js follows `storage.onChanged`. Tested in Ardia:
   popup checkbox → `noSubmit: true`, title flipped. Grey icon works only in Brave (untested there).
+- 2026-12-15 — Per-site no-submit list (Roy: "blacklist"), popup checkbox for the current tab.
+  New `activeTab` permission (no install warning). Tested: popup.js with a chrome.* stub (host shown,
+  add/remove from the list); extension reloaded in Ardia via `ardia call extensions.reload -p id=…`.
+  **Not tested:** clicking the icon on a real login page (activeTab grant in Ardia).
