@@ -261,3 +261,6 @@ install.sh            writes the host registration (run once per machine, and af
   bg.js can't see tab URLs without the `tabs` permission). Tested in Ardia: example.com open, adding
   it to `noSubmitHosts` turned only that tab's title "off" (1 of 5 tabs), global stayed on, removing
   it turned it back. `tabs.query` without `tabs` gives no titles/URLs: compare `getTitle` per tab id.
+
+### 2026-12-15 - RUNI Moodle: the autologin URL stopped logging the browser in
+- Symptom: key obtained ("moodle -: found"), tab still ends on my.runi.ac.il/F5Networks-SSO-Req → Duo (since ~6.12). curl following the same URL gets a Moodle session. Fix: host 'moodle' op runs `moodle_autologin.py --cookies`; bg.js sets those cookies (`cookies` permission) and reloads the Moodle page. Needs Reload of the unpacked extension in Brave and Ardia. Cause of the browser failure unknown (Reblaze proxy in front of Moodle since then).
