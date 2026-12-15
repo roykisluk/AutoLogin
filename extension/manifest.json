@@ -19,6 +19,7 @@
   },
   "permissions": [
     "nativeMessaging",
+    "contextMenus",
     "storage",
     "webRequest",
     "declarativeNetRequest"

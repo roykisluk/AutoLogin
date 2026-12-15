@@ -54,3 +54,18 @@ chrome.webRequest.onBeforeRequest.addListener((d) => {
   });
 }, { urls: ['https://auth.runi.ac.il/saml/*'], types: ['main_frame'] });
 
+
+// Right-click the toolbar icon → "Auto-submit logins" on/off. Off: logins are still filled, never
+// submitted, and the icon is grey. Stored as storage.local noSubmit, which content.js reads.
+async function showAuto() {
+  const { noSubmit } = await chrome.storage.local.get('noSubmit');
+  const n = noSubmit ? 'grey' : 'icon';
+  chrome.action.setIcon({ path: { 16: `icons/${n}16.png`, 32: `icons/${n}32.png` } });
+  chrome.action.setTitle({ title: noSubmit ? 'AutoLogin (auto-submit off)' : 'AutoLogin' });
+  chrome.contextMenus.removeAll(() => chrome.contextMenus.create(
+    { id: 'auto', title: 'Auto-submit logins', type: 'checkbox', checked: !noSubmit, contexts: ['action'] }));
+}
+chrome.runtime.onInstalled.addListener(showAuto);
+chrome.runtime.onStartup.addListener(showAuto);
+chrome.contextMenus.onClicked.addListener((info) =>
+  info.menuItemId === 'auto' && chrome.storage.local.set({ noSubmit: !info.checked }).then(showAuto));

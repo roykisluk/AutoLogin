@@ -63,9 +63,11 @@ async function autofill() {
   if (!res || !res.record) return;
   if (!Object.keys(res.record.fields).every((s) => visible(document.querySelector(s)))) return fillByType(res.record);
   const key = 'last:' + location.host;
-  const submit = Date.now() - ((await chrome.storage.local.get(key))[key] || 0) >= COOLDOWN_MS;
+  const { noSubmit, [key]: last = 0 } = await chrome.storage.local.get(['noSubmit', key]);
+  const submit = !noSubmit && Date.now() - last >= COOLDOWN_MS;
   if (submit) await chrome.storage.local.set({ [key]: Date.now() });
-  else console.log('[autologin] submitted under a minute ago: filled only, press Enter yourself');
+  else console.log(noSubmit ? '[autologin] auto-submit is off (toolbar icon menu): filled only'
+    : '[autologin] submitted under a minute ago: filled only, press Enter yourself');
   fill(res.record, submit);
 }
 

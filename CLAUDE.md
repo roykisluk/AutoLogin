@@ -59,6 +59,9 @@ install.sh            writes the host registration (run once per machine, and af
 - Autofill: always fills; auto-submits at most once per site per minute (`chrome.storage.local`),
   so a wrong saved password can't loop and lock an account (inside the minute: fill only); skipped while a 2FA (`autocomplete=one-time-code`) field is visible; only when
   every saved field is on the page. Its own click is untrusted, so it never re-captures itself.
+- Auto-submit switch: right-click the toolbar icon → "Auto-submit logins" checkbox (left click
+  still opens the generator popup). Off = `noSubmit` in `chrome.storage.local`: logins are filled,
+  never submitted, icon grey (`icons/grey*.png`). Per machine, not synced.
 
 - Strong password: focusing an empty new-password field (`autocomplete=new-password`, else the
   last two of 2+ password fields in the form) shows "Use a strong password?". Use fills new +
@@ -236,3 +239,7 @@ install.sh            writes the host registration (run once per machine, and af
   `age-key`/bad hosts; `all` returns both). **Never run `all` on the real store from a shell** (it
   prints every password). **Not tested:** the popup in Brave, and whether Safari/Passwords accepts
   Chrome's CSV header.
+- 2026-12-15 — Right-click toolbar menu to turn auto-submit off (grey icon). Right-click, not left:
+  left click opens the popup, and with a popup set `action.onClicked` never fires. Needs the new
+  `contextMenus` permission → Reload in brave://extensions on each machine. Tested: bg.js toggle with
+  a chrome.* stub (menu checked state, icon, title flip both ways). **Not tested:** in Brave.
