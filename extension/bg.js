@@ -43,19 +43,22 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 
 // RUNI Moodle: its SSO redirect goes to auth.runi.ac.il with the Moodle page in RelayState.
-// Ask the host for a one-time autologin URL (host.py 'moodle', from the Moodle app token) and go
-// there. The SSO page keeps loading meanwhile and is never interrupted, so on failure the normal
+// Ask the host for a Moodle session (host.py 'moodle', from the Moodle app token), set its cookies
+// and go back to the Moodle page. The SSO page keeps loading meanwhile and is never interrupted, so on failure the normal
 // login just carries on. While an attempt runs, 'get' for
 // that tab waits for it, so autofill can't submit the RUNI password and send a Duo push.
 const runiPending = {}; // tabId -> Promise<boolean> (true = autologin URL opened)
 chrome.webRequest.onBeforeRequest.addListener((d) => {
   const back = new URL(d.url).searchParams.get('RelayState') || '';
   if (d.tabId < 0 || !back.startsWith('https://moodle.runi.ac.il/')) return;
-  runiPending[d.tabId] = native({ op: 'moodle', url: back }).then((r) => {
-    if (r.url) chrome.tabs.update(d.tabId, { url: r.url });
+  runiPending[d.tabId] = native({ op: 'moodle', url: back }).then(async (r) => {
+    // The host fetched the session with curl (the autologin URL itself no longer logs a browser in).
+    for (const c of r.cookies || []) await chrome.cookies.set({ url: 'https://moodle.runi.ac.il' + c.path,
+      name: c.name, value: c.value, path: c.path, secure: true, httpOnly: c.httpOnly, ...(c.domain && { domain: c.domain }) });
+    if (r.cookies) chrome.tabs.update(d.tabId, { url: back });
     else console.log('RUNI autologin failed:', r.error);
     setTimeout(() => delete runiPending[d.tabId], 30000);
-    return !!r.url;
+    return !!r.cookies;
   });
 }, { urls: ['https://auth.runi.ac.il/saml/*'], types: ['main_frame'] });
 

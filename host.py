@@ -4,7 +4,7 @@ Runs on macOS and Linux (same Drive path on both: Drive for desktop / rclone mou
 
 Messages: {"op": "get", "host": h} -> {"record": {...}} or {}
           {"op": "set", "host": h, "record": {...}} -> {"ok": true}
-          {"op": "moodle", "url": u} -> {"url": autologin URL} : RUNI Moodle login from the app token, no Duo
+          {"op": "moodle", "url": u} -> {"cookies": [...]}     : RUNI Moodle session from the app token, no Duo
           {"op": "all"} -> {"records": {host: record}}        : export (popup only; bg.js never forwards it)
           {"op": "import", "records": {host: record}} -> {"added", "already", "bad"} : adds only unsaved hosts
 A record is {"fields": {css selector: value}, "submit": css selector or null}.
@@ -26,17 +26,18 @@ RUNI = 'https://moodle.runi.ac.il/'
 
 
 def moodle(url):
-    """One-time autologin URL for RUNI Moodle (moodle_autologin.py: app token -> autologin key)."""
+    """RUNI Moodle session cookies (moodle_autologin.py --cookies: app token -> autologin key -> curl).
+    Opening the autologin URL in the browser stopped giving a session in 12.2026; curl still gets one."""
     if LINUX:
         return {'error': 'moodle op is Mac-only'}
     if not url.startswith(RUNI) or len(url.split('/')) < 5:
         return {'error': 'not a RUNI Moodle url'}
     site = 'moodle.runi.ac.il/' + url.split('/')[3]  # e.g. moodle.runi.ac.il/2027
     p = subprocess.run(['/opt/homebrew/bin/uv', 'run', '-q', '--with-requirements', '../requirements.txt',
-                        'python3', 'moodle_autologin.py', site, url, '--print'],
+                        'python3', 'moodle_autologin.py', site, url, '--cookies'],
                        cwd=MOODLE, capture_output=True, text=True, timeout=40)
     out = p.stdout.strip()
-    return {'url': out} if p.returncode == 0 and out.startswith(RUNI) else {'error': ' | '.join(l.strip() for l in (p.stderr or out).splitlines() if l.strip())[:500]}
+    return {'cookies': json.loads(out)} if p.returncode == 0 and out.startswith('[') else {'error': ' | '.join(l.strip() for l in (p.stderr or out).splitlines() if l.strip())[:500]}
 
 
 def keychain(account):
