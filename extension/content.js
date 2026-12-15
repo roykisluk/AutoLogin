@@ -146,6 +146,10 @@ addEventListener('focusin', (e) => {
   }, '✕': () => {} });
 }, true);
 
+// Toolbar icon grey on this tab while auto-submit is off here (bg.js); again when a switch changes.
+ask({ op: 'icon' });
+chrome.storage.onChanged.addListener((c, area) => area === 'local' && (c.noSubmit || c.noSubmitHosts) && ask({ op: 'icon' }));
+
 offer();
 let tries = 0;
 const timer = setInterval(() => { // login forms are often rendered late by JS

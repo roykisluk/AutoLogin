@@ -64,7 +64,9 @@ install.sh            writes the host registration (run once per machine, and af
   never submitted, icon grey (`icons/grey*.png`). Per machine, not synced.
   Per site: second popup checkbox "Auto-submit on <host>" (shown on https tabs; `activeTab` gives
   the URL) → `noSubmitHosts` list in `chrome.storage.local`: that host is filled, never submitted.
-  Exact host, so `login.x.com` and `x.com` are separate. Per browser, not synced.
+  Exact host, so `login.x.com` and `x.com` are separate. Per browser, not synced. The icon is grey on
+  those tabs too: content.js sends `icon` on load and on any change to either switch, bg.js sets that
+  tab's icon + title.
 
 - Strong password: focusing an empty new-password field (`autocomplete=new-password`, else the
   last two of 2+ password fields in the form) shows "Use a strong password?". Use fills new +
@@ -255,3 +257,7 @@ install.sh            writes the host registration (run once per machine, and af
   New `activeTab` permission (no install warning). Tested: popup.js with a chrome.* stub (host shown,
   add/remove from the list); extension reloaded in Ardia via `ardia call extensions.reload -p id=…`.
   **Not tested:** clicking the icon on a real login page (activeTab grant in Ardia).
+- 2026-12-15 — Grey icon on listed sites (per-tab `setIcon`/`setTitle`, driven by content.js, since
+  bg.js can't see tab URLs without the `tabs` permission). Tested in Ardia: example.com open, adding
+  it to `noSubmitHosts` turned only that tab's title "off" (1 of 5 tabs), global stayed on, removing
+  it turned it back. `tabs.query` without `tabs` gives no titles/URLs: compare `getTitle` per tab id.

@@ -9,6 +9,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 async function handle(msg, sender) {
   const host = new URL(sender.url).host;
+  if (msg.op === 'icon') {
+    const { noSubmit, noSubmitHosts = [] } = await chrome.storage.local.get(['noSubmit', 'noSubmitHosts']);
+    setIcon(noSubmit || noSubmitHosts.includes(host), sender.tab.id);
+    return {};
+  }
   const tab = 'tab:' + sender.tab.id;
   const pending = (await chrome.storage.session.get(tab))[tab];
   const { never = [] } = await chrome.storage.local.get('never');
@@ -58,11 +63,16 @@ chrome.webRequest.onBeforeRequest.addListener((d) => {
 // "Auto-submit logins" on/off: checkbox in the popup, or right-click the toolbar icon (Brave; Ardia
 // shows no extension items there). Off: logins are still filled, never
 // submitted, and the icon is grey. Stored as storage.local noSubmit, which content.js reads.
+// Per site (noSubmitHosts): content.js asks for 'icon' on load and when either switch changes, and
+// that tab's icon is set over the global one.
+function setIcon(off, tabId) {
+  const n = off ? 'grey' : 'icon';
+  chrome.action.setIcon({ tabId, path: { 16: `icons/${n}16.png`, 32: `icons/${n}32.png` } });
+  chrome.action.setTitle({ tabId, title: off ? 'AutoLogin (auto-submit off)' : 'AutoLogin' });
+}
 async function showAuto() {
   const { noSubmit } = await chrome.storage.local.get('noSubmit');
-  const n = noSubmit ? 'grey' : 'icon';
-  chrome.action.setIcon({ path: { 16: `icons/${n}16.png`, 32: `icons/${n}32.png` } });
-  chrome.action.setTitle({ title: noSubmit ? 'AutoLogin (auto-submit off)' : 'AutoLogin' });
+  setIcon(noSubmit);
   chrome.contextMenus.removeAll(() => chrome.contextMenus.create(
     { id: 'auto', title: 'Auto-submit logins', type: 'checkbox', checked: !noSubmit, contexts: ['action'] }));
 }
