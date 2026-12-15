@@ -55,7 +55,8 @@ chrome.webRequest.onBeforeRequest.addListener((d) => {
 }, { urls: ['https://auth.runi.ac.il/saml/*'], types: ['main_frame'] });
 
 
-// Right-click the toolbar icon → "Auto-submit logins" on/off. Off: logins are still filled, never
+// "Auto-submit logins" on/off: checkbox in the popup, or right-click the toolbar icon (Brave; Ardia
+// shows no extension items there). Off: logins are still filled, never
 // submitted, and the icon is grey. Stored as storage.local noSubmit, which content.js reads.
 async function showAuto() {
   const { noSubmit } = await chrome.storage.local.get('noSubmit');
@@ -67,5 +68,5 @@ async function showAuto() {
 }
 chrome.runtime.onInstalled.addListener(showAuto);
 chrome.runtime.onStartup.addListener(showAuto);
-chrome.contextMenus.onClicked.addListener((info) =>
-  info.menuItemId === 'auto' && chrome.storage.local.set({ noSubmit: !info.checked }).then(showAuto));
+chrome.storage.onChanged.addListener((c, area) => area === 'local' && 'noSubmit' in c && showAuto());
+chrome.contextMenus.onClicked.addListener((info) => info.menuItemId === 'auto' && chrome.storage.local.set({ noSubmit: !info.checked }));

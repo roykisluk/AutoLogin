@@ -9,6 +9,8 @@ const say = (text) => { $('status').textContent = text; };
 const fresh = () => { $('pw').value = strongPassword(0); };
 
 fresh();
+chrome.storage.local.get('noSubmit').then(({ noSubmit }) => { $('auto').checked = !noSubmit; });
+$('auto').onchange = () => chrome.storage.local.set({ noSubmit: !$('auto').checked }); // bg.js greys the icon
 if (location.hash === '#tab') document.body.classList.add('tab');
 $('new').onclick = fresh;
 $('copy').onclick = () => navigator.clipboard.writeText($('pw').value).then(() => say('Copied.'), (e) => say('Copy failed: ' + e));

@@ -59,8 +59,8 @@ install.sh            writes the host registration (run once per machine, and af
 - Autofill: always fills; auto-submits at most once per site per minute (`chrome.storage.local`),
   so a wrong saved password can't loop and lock an account (inside the minute: fill only); skipped while a 2FA (`autocomplete=one-time-code`) field is visible; only when
   every saved field is on the page. Its own click is untrusted, so it never re-captures itself.
-- Auto-submit switch: right-click the toolbar icon → "Auto-submit logins" checkbox (left click
-  still opens the generator popup). Off = `noSubmit` in `chrome.storage.local`: logins are filled,
+- Auto-submit switch: "Auto-submit logins" checkbox at the top of the popup (left click), or in
+  Brave also right-click the toolbar icon. Off = `noSubmit` in `chrome.storage.local`: logins are filled,
   never submitted, icon grey (`icons/grey*.png`). Per machine, not synced.
 
 - Strong password: focusing an empty new-password field (`autocomplete=new-password`, else the
@@ -243,3 +243,8 @@ install.sh            writes the host registration (run once per machine, and af
   left click opens the popup, and with a popup set `action.onClicked` never fires. Needs the new
   `contextMenus` permission → Reload in brave://extensions on each machine. Tested: bg.js toggle with
   a chrome.* stub (menu checked state, icon, title flip both ways). **Not tested:** in Brave.
+- 2026-12-15 — Roy uses **Ardia** (same extension ID, loaded unpacked there too). Ardia's toolbar
+  right-click shows no extension `action` menu items (item exists: `contextMenus.update('auto')` ok),
+  and its toolbar ignores `action.setIcon` and `setBadgeText` (screenshots before/after: still blue);
+  `setTitle` did apply. Fix: checkbox in the popup; bg.js follows `storage.onChanged`. Tested in Ardia:
+  popup checkbox → `noSubmit: true`, title flipped. Grey icon works only in Brave (untested there).
