@@ -55,7 +55,11 @@ chrome.webRequest.onBeforeRequest.addListener((d) => {
     // The host fetched the session with curl (the autologin URL itself no longer logs a browser in).
     for (const c of r.cookies || []) await chrome.cookies.set({ url: 'https://moodle.runi.ac.il' + c.path,
       name: c.name, value: c.value, path: c.path, secure: true, httpOnly: c.httpOnly, ...(c.domain && { domain: c.domain }) });
-    if (r.cookies) chrome.tabs.update(d.tabId, { url: back });
+    // The SSO page keeps redirecting (auth.runi -> my.runi F5 -> Duo) and can override one update (16.12): go
+    // back to Moodle now, and again while the tab is still off Moodle in the next ~10 s.
+    if (r.cookies) for (const ms of [0, 2000, 5000, 10000]) setTimeout(() => chrome.tabs.get(d.tabId, (t) => {
+      if (!chrome.runtime.lastError && !t.url.startsWith('https://moodle.runi.ac.il/')) chrome.tabs.update(d.tabId, { url: back });
+    }), ms);
     else console.log('RUNI autologin failed:', r.error);
     setTimeout(() => delete runiPending[d.tabId], 30000);
     return !!r.cookies;
